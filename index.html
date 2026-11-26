@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mis viajes</title>
+<style>
+:root{--bg:#f3f0ea;--card:#fbf9f5;--ink:#37352f;--mut:#8b877d;--line:#e3ded4;--acc:#7b8d78;--m:#b5806a;--r:#c4a05a;--c:#8f7d6c;--a:#6f8798;--free:#7b8d78;--paid:#b5806a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#222120;--card:#2b2a28;--ink:#e8e4dc;--mut:#9a958a;--line:#3b3935;--acc:#93a690;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#222120;--card:#2b2a28;--ink:#e8e4dc;--mut:#9a958a;--line:#3b3935;--acc:#93a690;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Helvetica Neue",Helvetica,Arial,sans-serif}
+.wrap{max-width:880px;margin:0 auto;padding:20px 16px 60px}
+h1{font:600 26px/1.2 Georgia,"Times New Roman",serif;margin:0}
+h2{font:600 18px Georgia,serif;margin:0}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:18px;flex-wrap:wrap}
+.sub{color:var(--mut);font-size:13px}
+button,input,select,textarea{font:inherit;color:inherit}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:10px;padding:9px 15px;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.sm{padding:5px 10px;font-size:13px;border-radius:8px}
+.btn.danger{color:var(--paid)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.trip{padding:18px;display:flex;flex-direction:column;gap:6px}
+.trip .row{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin:14px 0}
+.tab{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 14px;cursor:pointer;white-space:nowrap}
+.tab.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.place{display:flex;gap:0;margin-bottom:12px}
+.ph{width:140px;min-height:140px;background:var(--line);flex:none;display:flex;align-items:center;justify-content:center;font-size:42px;background-size:cover;background-position:center}
+.pb{padding:14px;flex:1;min-width:0}
+.pb p{margin:4px 0}
+.badge{display:inline-block;font-size:12px;padding:2px 9px;border-radius:999px;color:#fff;margin-left:6px;vertical-align:middle}
+.note{background:var(--bg);border-radius:8px;padding:6px 10px;font-size:13px;color:var(--mut)}
+a{color:var(--acc)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.empty{text-align:center;color:var(--mut);padding:40px 10px}
+.mask{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;padding:16px;z-index:20}
+.modal{background:var(--card);border-radius:16px;padding:20px;width:100%;max-width:440px;max-height:90vh;overflow:auto}
+.modal label{display:block;font-size:12px;color:var(--mut);margin:10px 0 3px}
+.modal input,.modal select,.modal textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.modal .row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+svg.map{width:100%;height:auto;background:var(--card);border:1px solid var(--line);border-radius:16px}
+.lg{display:flex;gap:12px;flex-wrap:wrap;margin:10px 0;font-size:13px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:10px;z-index:30;font-size:13px}
+.card select{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin:4px 0 10px}
+.card label.sub{display:block;margin-top:6px}
+@media(max-width:600px){.wrap{padding:14px 12px 50px}h1{font-size:22px}input,select,textarea{font-size:16px!important}.btn{min-height:42px}.btn.sm{min-height:38px;padding:7px 12px}.grid{grid-template-columns:1fr}.place{flex-direction:column}.ph{width:100%;min-height:170px}.tabs{margin:12px -12px;padding:0 12px;-webkit-overflow-scrolling:touch}.mask{align-items:flex-end;padding:0}.modal{max-width:100%;border-radius:18px 18px 0 0;max-height:92vh;padding-bottom:max(20px,env(safe-area-inset-bottom))}.bar{gap:10px}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script>
+const CATS={m:{n:"Monumentos",i:"🏛️",c:"var(--m)"},r:{n:"Restaurantes",i:"🍽️",c:"var(--r)"},c:{n:"Cafeterías",i:"☕",c:"var(--c)"},a:{n:"Planes alternativos",i:"🧭",c:"var(--a)"}};
+let trips=[],cur=null,tab="m",view="list",db=null,mode="local",loaded=false;
+const $=s=>document.querySelector(s),app=$("#app");
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid=()=>"t"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const toast=t=>{const e=document.createElement("div");e.className="toast";e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2200)};
+
+/* ---------- Almacenamiento ---------- */
+const SEED={"id": "toporto", "name": "Oporto", "city": "Oporto, Portugal", "dates": "", "created": 1, "u": 1, "places": [{"cat": "m", "id": "p01", "name": "Museo de Arte Contemporáneo de Serralves", "desc": "Museo y jardines de Serralves, en la zona de Fonte da Moura.", "notes": "Revisa horarios y entrada.", "paid": true, "url": "", "img": "", "lat": 41.1595, "lng": -8.6597}, {"cat": "a", "id": "p02", "name": "Foz do Douro", "desc": "Paseo marítimo donde el río Duero desemboca en el Atlántico.", "notes": "Ideal para el atardecer.", "paid": false, "url": "", "img": "", "lat": 41.1514, "lng": -8.67}, {"cat": "a", "id": "p03", "name": "Felgueiras (faro)", "desc": "Punto fotográfico junto a la desembocadura del Duero.", "notes": "", "paid": false, "url": "", "img": "", "lat": 41.1468, "lng": -8.6724}, {"cat": "r", "id": "p04", "name": "Brasão Aliados", "desc": "Restaurante cerca de la Avenida dos Aliados.", "notes": "Cena mona, buena car… (nota de tu lista de Google Maps, cortada)", "paid": true, "url": "", "img": "", "lat": 41.1489, "lng": -8.6116}, {"cat": "m", "id": "p05", "name": "Jardines del Palacio de Cristal", "desc": "Jardines con vistas al río Duero.", "notes": "Visto recientemente en Google Maps.", "paid": false, "url": "", "img": "", "lat": 41.148, "lng": -8.6245}, {"cat": "m", "id": "p06", "name": "Porto São Bento", "desc": "Estación histórica famosa por sus azulejos.", "notes": "", "paid": false, "url": "", "img": "", "lat": 41.1456, "lng": -8.6105}, {"cat": "m", "id": "p07", "name": "Catedral de Oporto", "desc": "La Sé, catedral románica con vistas a la ciudad.", "notes": "El claustro suele ser de pago.", "paid": false, "url": "", "img": "", "lat": 41.1428, "lng": -8.6112}, {"cat": "m", "id": "p08", "name": "Palacio de la Bolsa de Oporto", "desc": "Palacio neoclásico con el famoso Salón Árabe.", "notes": "Solo con visita guiada.", "paid": true, "url": "", "img": "", "lat": 41.1415, "lng": -8.6155}, {"cat": "m", "id": "p09", "name": "Puente Don Luis I", "desc": "Puente de hierro de dos niveles sobre el Duero.", "notes": "", "paid": false, "url": "", "img": "", "lat": 41.1403, "lng": -8.6094}, {"cat": "a", "id": "p10", "name": "Jardim do Morro", "desc": "Mirador en Vila Nova de Gaia, muy bueno al atardecer.", "notes": "", "paid": false, "url": "", "img": "", "lat": 41.1375, "lng": -8.609}]};
+let sid=null,dels={};
+const API="https://jsonblob.com/api/jsonBlob",H={"Content-Type":"application/json",Accept:"application/json"};
+function lsRead(){try{const l=JSON.parse(localStorage.getItem("viajes")||"null");return Array.isArray(l)?{trips:l,dels:{}}:l}catch(e){return null}}
+function lsSet(){try{localStorage.setItem("viajes",JSON.stringify({trips,dels}))}catch(e){}}
+function getSid(){try{const q=new URLSearchParams(location.search).get("sync");if(q){localStorage.setItem("sid",q);return q}return localStorage.getItem("sid")}catch(e){return new URLSearchParams(location.search).get("sync")}}
+function putSid(){try{localStorage.setItem("sid",sid)}catch(e){}try{history.replaceState(null,"",location.pathname+"?sync="+sid+location.hash)}catch(e){}}
+async function remoteGet(){const r=await fetch(API+"/"+sid,{headers:H,cache:"no-store"});if(!r.ok)throw 0;return await r.json()}
+async function remotePut(d){const r=await fetch(API+"/"+sid,{method:"PUT",headers:H,body:JSON.stringify(d)});if(!r.ok)throw 0}
+async function remoteNew(d){const r=await fetch(API,{method:"POST",headers:H,body:JSON.stringify(d)});if(!r.ok)throw 0;const id=(r.headers.get("x-jsonblob")||r.headers.get("Location")||"").split("/").pop();if(!id)throw 0;return id}
+function merge(r){let ch=false;const rd=r.dels||{};
+  for(const k in rd)if(!dels[k]||rd[k]>dels[k]){dels[k]=rd[k];ch=true}
+  const map=new Map(trips.map(t=>[t.id,t]));
+  (r.trips||[]).forEach(t=>{const m=map.get(t.id);if(!m||(t.u||0)>(m.u||0)){map.set(t.id,t);ch=true}});
+  for(const [id,t] of [...map])if(dels[id]&&dels[id]>=(t.u||0)){map.delete(id);ch=true}
+  trips=[...map.values()].sort((a,b)=>(a.created||0)-(b.created||0));return ch}
+async function push(){lsSet();if(!sid)return;try{try{merge(await remoteGet())}catch(e){}await remotePut({trips,dels});lsSet()}catch(e){toast("Sin conexi\u00f3n: guardado en este dispositivo, se sincronizar\u00e1 despu\u00e9s")}}
+async function pull(){if(!sid||document.querySelector(".mask"))return;try{if(merge(await remoteGet())){lsSet();render()}}catch(e){}}
+async function saveTrip(t){
+  t=JSON.parse(JSON.stringify(t));t.u=Date.now();
+  const i=trips.findIndex(x=>x.id===t.id);i<0?trips.push(t):trips[i]=t;render();
+  if(db){try{await db.collection("trips").doc(t.id).set(t)}catch(e){lsSet();toast("Error al guardar en la nube: "+(e&&e.code||"desconocido"))}}else await push();
+}
+async function delTrip(id){
+  trips=trips.filter(x=>x.id!==id);dels[id]=Date.now();if(cur===id)go("");render();
+  if(db){try{await db.collection("trips").doc(id).delete()}catch(e){toast("No se pudo eliminar")}}else await push();
+}
+function syncBox(){
+  if(mode==="shared")return "";
+  const fw=location.protocol==="file:"?`<div class="card" style="padding:12px 14px;margin-bottom:14px;border-color:var(--paid)"><b>📂 Estás abriendo un archivo local</b><div class="sub">Aquí funciona, pero el móvil no puede abrir un archivo de tu ordenador. Publica este HTML (p. ej. arrastrándolo a Netlify Drop) y abre esa dirección desde el móvil y el ordenador. Los enlaces de sincronización solo sirven desde esa dirección pública.</div></div>`:"";
+  const st=mode==="sync"?`<b>\u2601\ufe0f Sincronizado en internet</b><div class="sub">Los cambios se guardan online y aparecen en todos los dispositivos que usen este mismo enlace (se actualiza cada pocos segundos). C\u00f3digo: <b>${esc(sid)}</b></div><div style="margin-top:8px"><button class="btn sm" data-act="synclink">\ud83d\udd17 Copiar enlace de sincronizaci\u00f3n</button> <button class="btn sm" data-act="sharesync">📤 Compartir</button> <button class="btn sm ghost" data-act="setcode">Usar otro c\u00f3digo</button></div>`
+  :`<b>\u26a0\ufe0f Sin conexi\u00f3n a internet</b><div class="sub">Ahora se guarda solo en este dispositivo.</div><div style="margin-top:8px"><button class="btn sm" data-act="retry">Reintentar</button> <button class="btn sm ghost" data-act="setcode">Introducir c\u00f3digo</button></div>`;
+  return fw+`<div class="card" style="padding:12px 14px;margin-bottom:14px">${st}</div>`}
+async function init(){
+  const l=lsRead();if(l){trips=l.trips||[];dels=l.dels||{}}
+  let c=null;if(window.claude&&window.claude.use)try{c=await Promise.race([window.claude.use("db"),new Promise(r=>setTimeout(()=>r(null),6000))])}catch(e){}
+  if(c){db=c;mode="shared";
+    try{db.collection("trips").onSnapshot(s=>{trips=s.docs.map(d=>({...d.data(),id:d.id}));trips.sort((a,b)=>(a.created||0)-(b.created||0));loaded=true;render()},()=>{})}catch(e){db=null;mode="local"}
+  }
+  if(!db){
+    sid=getSid();
+    if(sid){mode="sync";try{merge(await remoteGet())}catch(e){}}
+    if(!trips.length&&!dels[SEED.id])trips=[JSON.parse(JSON.stringify(SEED))];
+    if(!sid){try{sid=await remoteNew({trips,dels});mode="sync"}catch(e){mode="local"}}
+    if(mode==="sync"){putSid();await push();setInterval(pull,8000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)pull()});addEventListener("online",pull)}
+    lsSet();
+  }
+  loaded=true;route();render();
+}
+const go=h=>{location.hash=h};
+function route(){const h=location.hash.slice(1);cur=h.startsWith("t")?h:null;view="list";render()}
+addEventListener("hashchange",route);
+
+/* ---------- Utilidades ---------- */
+const mapsLink=(p,t)=>p.url||("https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(p.name+" "+(t.city||"")));
+function coordsFrom(u){let m=u&&u.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/)||u&&u.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/)||u&&u.match(/[?&](?:q|query|ll)=(-?\d+\.\d+),(-?\d+\.\d+)/);return m?[+m[1],+m[2]]:null}
+function modal(html,onOk,okText="Guardar"){
+  const m=document.createElement("div");m.className="mask";
+  m.innerHTML=`<div class="modal">${html}<div class="row"><button class="btn ghost" data-x>Cancelar</button><button class="btn" data-ok>${okText}</button></div></div>`;
+  document.body.appendChild(m);const close=()=>m.remove();
+  m.addEventListener("click",e=>{if(e.target===m||e.target.dataset.x!==undefined)close()});
+  m.querySelector("[data-ok]").onclick=async()=>{if(await onOk(m)!==false)close()};
+  const f=m.querySelector("input");f&&f.focus();return m;
+}
+const ask=(msg,fn)=>modal(`<h2>${esc(msg)}</h2>`,fn,"Aceptar");
+function resize(file){return new Promise(res=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,360/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=im.width*s;c.height=im.height*s;c.getContext("2d").drawImage(im,0,0,c.width,c.height);res(c.toDataURL("image/jpeg",.55))};im.onerror=()=>res("");im.src=r.result};r.readAsDataURL(file)})}
+
+/* ---------- Vistas ---------- */
+function render(){
+  if(!loaded)return;
+  const t=trips.find(x=>x.id===cur);
+  if(cur&&!t){app.innerHTML=`<p class="empty">Este viaje no existe.<br><br><button class="btn" data-act="home">Volver</button></p>`;return}
+  app.innerHTML=t?tripView(t):homeView();
+}
+function homeView(){
+  return `<header><div><h1>🧳 Mis viajes</h1><div class="sub">${mode==="local"?"Guardado solo en este dispositivo":"Guardado en internet"}</div></div><button class="btn" data-act="new">+ Nuevo viaje</button></header>${syncBox()}
+  ${trips.length?`<div class="grid">${trips.map(t=>`<div class="card trip"><h2>${esc(t.name)}</h2><div class="sub">📍 ${esc(t.city||"Sin ciudad")}${t.dates?" · "+esc(t.dates):""}</div><div class="sub">${(t.places||[]).length} sitios guardados</div>
+  <div class="row"><button class="btn sm" data-act="open" data-id="${t.id}">Entrar</button><button class="btn sm ghost" data-act="dup" data-id="${t.id}">Duplicar</button><button class="btn sm ghost danger" data-act="del" data-id="${t.id}">Eliminar</button></div></div>`).join("")}</div>`
+  :`<div class="empty">Aún no tienes viajes.<br>Crea el primero y empieza a planificar ✨</div>`}<div class="bar" style="margin-top:18px"><span class="sub">Copia de seguridad</span><span><button class="btn sm ghost" data-act="bkp">⬇ Exportar todo</button> <button class="btn sm ghost" data-act="rst">⬆ Restaurar</button></span></div>`;
+}
+function tripView(t){
+  const ps=(t.places||[]).filter(p=>p.cat===tab);
+  return `<header><div><button class="btn sm ghost" data-act="home">← Viajes</button></div><div class="sub">${mode==="local"?"Solo en este dispositivo":"☁️ Guardado en internet"}</div></header>
+  <div class="bar"><div><h1>${esc(t.name)}</h1><div class="sub">📍 ${esc(t.city||"")}${t.dates?" · "+esc(t.dates):""}</div></div>
+  <div><button class="btn sm ghost" data-act="edittrip">Editar</button> <button class="btn sm ghost" data-act="share">🔗 Copiar enlace</button></div></div>
+  <div class="tabs">${Object.entries(CATS).map(([k,c])=>`<button class="tab ${view==="list"&&tab===k?"on":""}" data-act="tab" data-k="${k}">${c.i} ${c.n} (${(t.places||[]).filter(p=>p.cat===k).length})</button>`).join("")}<button class="tab ${view==="map"?"on":""}" data-act="map">🗺️ Mapa</button></div>
+  ${view==="map"?mapView(t):`<div class="bar" style="margin-bottom:12px"><span class="sub">${CATS[tab].n}</span><span><button class="btn sm ghost" data-act="imp">⬆ Importar KML/CSV</button> <button class="btn sm" data-act="addp">+ Añadir sitio</button></span></div>
+  ${ps.length?ps.map(p=>placeCard(p,t)).join(""):`<div class="empty">Nada aquí todavía.<br>Añade tu primer sitio.</div>`}`}`;
+}
+function placeCard(p,t){
+  const c=CATS[p.cat];
+  return `<div class="card place"><div class="ph" style="${p.img?`background-image:url('${p.img}')`:""}">${p.img?"":c.i}</div><div class="pb">
+  <div><b>${esc(p.name)}</b><span class="badge" style="background:${p.paid?"var(--paid)":"var(--free)"}">${p.paid?"💶 De pago":"🆓 Gratis"}</span></div>
+  ${p.desc?`<p>${esc(p.desc)}</p>`:""}${p.notes?`<p class="note">📝 ${esc(p.notes)}</p>`:""}
+  <p><a href="${esc(mapsLink(p,t))}" target="_blank" rel="noopener">📍 Ver en Google Maps</a></p>
+  <button class="btn sm ghost" data-act="editp" data-id="${p.id}">Editar</button> <button class="btn sm ghost danger" data-act="delp" data-id="${p.id}">Borrar</button></div></div>`;
+}
+function mapView(t){
+  const all=t.places||[],pts=all.filter(p=>p.lat!=null&&p.lng!=null),no=all.length-pts.length;
+  let svg="";
+  if(pts.length){
+    const k=Math.cos(pts[0].lat*Math.PI/180);
+    const xs=pts.map(p=>p.lng*k),ys=pts.map(p=>-p.lat);
+    const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+    const w=Math.max(x1-x0,.002),h=Math.max(y1-y0,.002),sc=Math.min(520/w,320/h);
+    const ox=(600-w*sc)/2,oy=(400-h*sc)/2;
+    svg=`<svg class="map" viewBox="0 0 600 400">${[1,2,3].map(i=>`<line x1="${i*150}" y1="0" x2="${i*150}" y2="400" stroke="var(--line)"/><line x1="0" y1="${i*100}" x2="600" y2="${i*100}" stroke="var(--line)"/>`).join("")}
+    ${pts.map(p=>{const x=ox+(p.lng*k-x0)*sc,y=oy+(-p.lat-y0)*sc;return `<a href="${esc(mapsLink(p,t))}" target="_blank"><circle cx="${x}" cy="${y}" r="17" fill="${CATS[p.cat].c}"/><text x="${x}" y="${y+6}" text-anchor="middle" font-size="17">${CATS[p.cat].i}</text><text x="${x}" y="${y+33}" text-anchor="middle" font-size="12" fill="var(--ink)">${esc(p.name.slice(0,22))}</text></a>`}).join("")}</svg>`;
+  }else svg=`<div class="empty card">Añade coordenadas a tus sitios (o pega un enlace de Google Maps con @lat,lng) para verlos aquí.</div>`;
+  const opts=Object.keys(CATS).flatMap(k=>all.filter(p=>p.cat===k)).map(p=>`<option value="${p.id}">${CATS[p.cat].i} ${esc(p.name)}</option>`).join("");
+  return `<div class="lg">${Object.values(CATS).map(c=>`<span>${c.i} ${c.n}</span>`).join("")}</div>${svg}
+  ${no?`<p class="sub">${no} sitio(s) sin coordenadas no aparecen en el plano.</p>`:""}
+  <div class="bar" style="margin-top:12px"><span class="sub">Plano esquemático · toca un icono para abrir Google Maps</span><span>
+  <button class="btn sm" data-act="csv">⬇ CSV (My Maps)</button> <button class="btn sm ghost" data-act="kml">⬇ KML</button></span></div>
+  <div class="card" style="padding:14px;margin-top:12px"><b>🧭 Ruta en Google Maps</b><label class="sub">Desde</label><select id="ro"><option value="">📍 Mi ubicación</option>${opts}</select><label class="sub">Hasta</label><select id="rd"><option value="">Elige destino…</option>${opts}</select><button class="btn sm" data-act="route">Abrir ruta</button></div>
+  <p class="sub">Para ver los iconos sobre el mapa real: descarga el CSV, abre <a target="_blank" href="https://www.google.com/maps/d/">Google My Maps</a>, crea un mapa nuevo e importa el archivo (elige las columnas Latitud y Longitud). También puedes guardarlo en Drive. El KML se descarga como .kml.txt: quita el «.txt» del nombre antes de importarlo.</p>`;
+}
+
+/* ---------- Acciones ---------- */
+const trip=()=>trips.find(x=>x.id===cur);
+async function saveFile(name,data){try{const d=(window.claude&&window.claude.use)?await window.claude.use("downloads"):null;if(!d){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data]));a.download=name;document.body.appendChild(a);a.click();a.remove();return}await d.save({filename:name,data});toast("Archivo guardado")}catch(e){if(!e||e.code!=="declined")toast("No se pudo exportar: "+(e&&e.code||"error"))}}
+const fname=t=>(t.name||"viaje").replace(/[^\w-]+/g,"_");
+const ACT={
+  synclink:async()=>{const u=location.href.split(/[?#]/)[0]+"?sync="+sid;try{await navigator.clipboard.writeText(u);toast("Enlace copiado: ábrelo en tus otros dispositivos")}catch(e){modal(`<h2>Enlace</h2><input value="${esc(u)}" readonly>`,()=>{},"Cerrar")}},
+  sharesync:async()=>{const u=location.href.split(/[?#]/)[0]+"?sync="+sid;if(navigator.share){try{await navigator.share({title:"Mis viajes",text:"Abre este enlace para ver y editar los viajes:",url:u});return}catch(e){if(e&&e.name==="AbortError")return}}ACT.synclink()},
+  retry:()=>location.reload(),
+  setcode:()=>modal(`<h2>Código de sincronización</h2><label>Pega el código de tu otro dispositivo</label><input id="sc">`,async m=>{const v=m.querySelector("#sc").value.trim().replace(/.*sync=/,"");if(!v)return false;sid=v;try{merge(await remoteGet());mode="sync";putSid();lsSet();toast("Sincronizado");location.reload()}catch(e){toast("Código no válido o sin conexión");return false}}),
+  bkp:()=>saveFile("viajes-copia.json",JSON.stringify(trips)),
+  rst:()=>{const i=document.createElement("input");i.type="file";i.accept=".json";i.onchange=async()=>{try{const a=JSON.parse(await i.files[0].text());if(!Array.isArray(a))throw 0;for(const t of a)if(t&&t.id&&t.name)await saveTrip(t);toast("Copia restaurada")}catch(e){toast("Archivo no válido")}};i.click()},
+  route:()=>{const t=trip(),g=id=>{const p=(t.places||[]).find(x=>x.id===id);return p?(p.lat!=null?p.lat+","+p.lng:encodeURIComponent(p.name+" "+(t.city||""))):""};const d=g($("#rd").value);if(!d){toast("Elige un destino");return}const o=g($("#ro").value);const a=document.createElement("a");a.href="https://www.google.com/maps/dir/?api=1&destination="+d+(o?"&origin="+o:"")+"&travelmode=walking";a.target="_blank";a.rel="noopener";document.body.appendChild(a);a.click();a.remove()},
+  csv:()=>{const t=trip(),q=s=>'"'+String(s??"").replace(/"/g,'""')+'"';const rows=[["Nombre","Categoría","Descripción","Notas","Precio","Enlace","Latitud","Longitud","Dirección"]].concat((t.places||[]).map(p=>[p.name,CATS[p.cat].n,p.desc,p.notes,p.paid?"De pago":"Gratis",mapsLink(p,t),p.lat,p.lng,p.name+", "+(t.city||"")]));saveFile(fname(t)+".csv","\ufeff"+rows.map(r=>r.map(q).join(",")).join("\n"))},
+  home:()=>go(""),
+  open:d=>go(d.id),
+  tab:d=>{tab=d.k;view="list";render()},
+  map:()=>{view="map";render()},
+  new:()=>tripForm(),
+  edittrip:()=>tripForm(trip()),
+  dup:d=>{const t=trips.find(x=>x.id===d.id);saveTrip({...JSON.parse(JSON.stringify(t)),id:uid(),name:t.name+" (copia)",created:Date.now()});toast("Viaje duplicado")},
+  del:d=>ask("¿Eliminar este viaje para siempre?",()=>delTrip(d.id)),
+  share:async()=>{const u=location.href;try{await navigator.clipboard.writeText(u);toast("Enlace copiado")}catch(e){prompt&&0;toast("Copia el enlace desde la barra del navegador")}},
+  addp:()=>placeForm(),
+  imp:()=>{const i=document.createElement("input");i.type="file";i.accept=".kml,.csv,.xml";i.onchange=async()=>{const f=i.files[0];if(!f)return;try{const tx=await f.text(),t=trip();const add=/\.csv$/i.test(f.name)?parseCsv(tx):parseKml(tx);t.places=t.places||[];let n=0;add.forEach(p=>{if(!t.places.some(q=>q.name===p.name)){t.places.push({id:uid(),paid:false,desc:"",notes:"",url:"",img:"",lat:null,lng:null,...p});n++}});await saveTrip(t);toast(n+" sitios importados")}catch(e){toast("No se pudo leer el archivo")}};i.click()},
+  editp:d=>placeForm(trip().places.find(p=>p.id===d.id)),
+  delp:d=>ask("¿Borrar este sitio?",()=>{const t=trip();t.places=t.places.filter(p=>p.id!==d.id);saveTrip(t)}),
+  kml:async()=>{
+    const t=trip(),x=s=>esc(s);
+    const body=Object.entries(CATS).map(([k,c])=>`<Folder><name>${c.i} ${c.n}</name>${(t.places||[]).filter(p=>p.cat===k&&p.lat!=null).map(p=>`<Placemark><name>${x(c.i+" "+p.name)}</name><description>${x((p.desc||"")+" "+(p.notes||"")+" · "+(p.paid?"De pago":"Gratis")+" · "+mapsLink(p,t))}</description><Point><coordinates>${p.lng},${p.lat},0</coordinates></Point></Placemark>`).join("")}</Folder>`).join("");
+    const kml=`<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${x(t.name)}</name>${body}</Document></kml>`;
+    saveFile(fname(t)+".kml.txt",kml);
+  }
+};
+app.addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(b)ACT[b.dataset.act](b.dataset)});
+
+function guessCat(s){return /rest|comer|cena|tasca/i.test(s)?"r":/caf|pastel|brunch/i.test(s)?"c":/altern|plan|playa|mirador/i.test(s)?"a":/monum|museo|igles|catedr|palac|histor/i.test(s)?"m":tab}
+function parseKml(tx){
+  const d=new DOMParser().parseFromString(tx,"text/xml"),out=[];
+  d.querySelectorAll("Placemark").forEach(pm=>{
+    const g=s=>(pm.querySelector(s)?.textContent||"").trim(),c=g("coordinates").split(","),fo=pm.parentElement?.querySelector(":scope > name")?.textContent||"";
+    const lng=parseFloat(c[0]),lat=parseFloat(c[1]);
+    out.push({name:g("name").replace(/^[^\w¡¿]+/u,"")||"Sin nombre",desc:g("description").replace(/<[^>]+>/g," ").slice(0,300),cat:guessCat(fo),lat:isNaN(lat)?null:lat,lng:isNaN(lng)?null:lng});
+  });
+  return out;
+}
+function parseCsv(tx){
+  const rows=[];let r=[],f="",q=false;
+  for(let i=0;i<tx.length;i++){const c=tx[i];
+    if(q){if(c=='"'&&tx[i+1]=='"'){f+='"';i++}else if(c=='"')q=false;else f+=c}
+    else if(c=='"')q=true;else if(c==","){r.push(f);f=""}else if(c=="\n"){r.push(f);rows.push(r);r=[];f=""}else if(c!="\r")f+=c}
+  if(f||r.length){r.push(f);rows.push(r)}
+  const h=rows.shift().map(x=>x.trim().toLowerCase().replace(/^\ufeff/,"")),ix=k=>h.findIndex(x=>x===k||x===k+"o");
+  const it=ix("title")<0?ix("título"):ix("title"),inn=ix("note")<0?ix("nota"):ix("note"),iu=h.indexOf("url");
+  return rows.filter(x=>x[it]).map(x=>{const u=x[iu]||"",c=coordsFrom(u);return{name:x[it],notes:x[inn]||"",url:u,cat:tab,lat:c?c[0]:null,lng:c?c[1]:null}});
+}
+function tripForm(t){
+  modal(`<h2>${t?"Editar viaje":"Nuevo viaje"}</h2><label>Nombre</label><input id="f1" value="${esc(t?.name)}" placeholder="Escapada a Roma"><label>Ciudad</label><input id="f2" value="${esc(t?.city)}" placeholder="Roma"><label>Fechas (opcional)</label><input id="f3" value="${esc(t?.dates)}" placeholder="12–15 marzo">`,
+  async m=>{const n=m.querySelector("#f1").value.trim();if(!n)return false;
+    const o=t||{id:uid(),created:Date.now(),places:[]};
+    await saveTrip({...o,name:n,city:m.querySelector("#f2").value.trim(),dates:m.querySelector("#f3").value.trim()});
+    if(!t)go(o.id)});
+}
+function placeForm(p){
+  let img=p?.img||"";
+  const m=modal(`<h2>${p?"Editar sitio":"Añadir a "+CATS[tab].n}</h2>
+  <label>Nombre * (lo único obligatorio)</label><input id="p1" value="${esc(p?.name)}">
+  <label>Enlace de Google Maps (opcional)</label><input id="p2" value="${esc(p?.url)}" placeholder="https://maps.google.com/...">
+  <label>Precio</label><select id="p3"><option value="0">🆓 Gratis</option><option value="1" ${p?.paid?"selected":""}>💶 De pago</option></select>
+  <label>Descripción breve</label><input id="p4" value="${esc(p?.desc)}">
+  <label>Notas</label><textarea id="p5" rows="2">${esc(p?.notes)}</textarea>
+  <label>Latitud / Longitud (para el mapa)</label><div style="display:flex;gap:6px"><input id="p6" value="${p?.lat??""}" placeholder="41.89"><input id="p7" value="${p?.lng??""}" placeholder="12.49"></div>
+  <label>Foto</label><input id="p8" type="file" accept="image/*">`,
+  async m=>{
+    const name=m.querySelector("#p1").value.trim();if(!name)return false;
+    const url=m.querySelector("#p2").value.trim();
+    let lat=parseFloat(m.querySelector("#p6").value),lng=parseFloat(m.querySelector("#p7").value);
+    if(isNaN(lat)||isNaN(lng)){const c=coordsFrom(url);lat=c?c[0]:null;lng=c?c[1]:null}
+    const f=m.querySelector("#p8").files[0];if(f)img=await resize(f);
+    const t=trip(),np={id:p?.id||uid(),cat:p?.cat||tab,name,url,paid:m.querySelector("#p3").value==="1",desc:m.querySelector("#p4").value.trim(),notes:m.querySelector("#p5").value.trim(),lat,lng,img};
+    t.places=t.places||[];const i=t.places.findIndex(x=>x.id===np.id);i<0?t.places.push(np):t.places[i]=np;
+    await saveTrip(t);
+  });
+}
+init();
+</script>
+</body>
+</html>
